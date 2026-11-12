@@ -43,6 +43,21 @@ export async function updateStorageLocation(
   return parseStorageLocation(data)
 }
 
+export async function updateStorageLocationWithPhoto(
+  id: number,
+  payload: Omit<UpdateStorageLocationDto, 'photo'>,
+  photo: File,
+): Promise<StorageLocation> {
+  const formData = new FormData()
+  appendField(formData, 'title', payload.title)
+  appendField(formData, 'description', payload.description)
+  appendField(formData, 'address', payload.address)
+  formData.append('photo', photo)
+
+  const { data } = await http.put<unknown>(`${STORAGE_LOCATIONS_PATH}/${id}`, formData)
+  return parseStorageLocation(data)
+}
+
 export async function deleteStorageLocation(id: number): Promise<StorageLocation> {
   const { data } = await http.delete<unknown>(`${STORAGE_LOCATIONS_PATH}/${id}`)
   return parseStorageLocation(data)
@@ -67,10 +82,9 @@ export async function createStorageLocationWithPhoto(
   return parseStorageLocation(data)
 }
 
-function appendField(formData: FormData, key: string, value: string | undefined): void {
-  if (value !== undefined) {
-    formData.append(key, value)
-  }
+function appendField(formData: FormData, key: string, value: string | null | undefined): void {
+  if (value === undefined) return
+  formData.append(key, value ?? '')
 }
 
 function resolvePhotoUrl(photo: string | null | undefined): string | null {

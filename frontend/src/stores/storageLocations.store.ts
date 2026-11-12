@@ -6,6 +6,7 @@ import {
   getStorageLocationById,
   getStorageLocations,
   updateStorageLocation,
+  updateStorageLocationWithPhoto,
 } from '@/api/storageLocations.api'
 import { getErrorMessage } from '@/api/http'
 import type {
@@ -129,11 +130,22 @@ export const useStorageLocationsStore = defineStore('storageLocations', () => {
   async function updateLocation(
     id: number,
     payload: UpdateStorageLocationDto,
+    photo?: File,
   ): Promise<StorageLocation> {
     error.value = null
 
     try {
-      const updated = await updateStorageLocation(id, payload)
+      const updated = photo
+        ? await updateStorageLocationWithPhoto(
+            id,
+            {
+              title: payload.title,
+              description: payload.description,
+              address: payload.address,
+            },
+            photo,
+          )
+        : await updateStorageLocation(id, payload)
       locations.value = locations.value.map((item) => (item.id === id ? updated : item))
 
       if (selectedLocation.value?.id === id) {

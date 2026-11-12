@@ -28,8 +28,8 @@ export const updateStorageLocation = async (
   id: string,
   data: {
     title?: string;
-    description?: string;
-    address?: string;
+    description?: string | null;
+    address?: string | null;
     photo?: string;
   }
 ) => {

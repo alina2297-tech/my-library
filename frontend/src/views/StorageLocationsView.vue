@@ -1,17 +1,74 @@
 <script setup lang="ts">
+import { getErrorMessage } from '@/api/http'
+import { getStorageLocationById } from '@/api/storageLocations.api'
 import addIcon from '@/assets/add-storage-location.svg'
 import StorageLocationCard from '@/components/StorageLocationCard.vue'
+import DeleteStorageLocationDialog from '@/modals/DeleteStorageLocationDialog.vue'
 import StorageLocationModal from '@/modals/StorageLocationModal.vue'
 import { useStorageLocationsStore } from '@/stores/storageLocations.store'
+import type { StorageLocation } from '@/types/storageLocation'
 import { storeToRefs } from 'pinia'
 import { onMounted, ref } from 'vue'
 
 const store = useStorageLocationsStore()
 const { locations, isLoading, error } = storeToRefs(store)
 const isModalOpen = ref(false)
+const editingLocation = ref<StorageLocation | null>(null)
+const deletingLocation = ref<StorageLocation | null>(null)
+const isDeleteOpen = ref(false)
+const isDeleting = ref(false)
+const isEditLoading = ref(false)
+const deleteError = ref('')
+const actionError = ref('')
 
 function loadLocations(): void {
   void store.fetchLocations()
+}
+
+function openCreate(): void {
+  editingLocation.value = null
+  isModalOpen.value = true
+}
+
+async function openEdit(id: number): Promise<void> {
+  if (isEditLoading.value) return
+
+  isEditLoading.value = true
+  actionError.value = ''
+
+  try {
+    editingLocation.value = await getStorageLocationById(id)
+    isModalOpen.value = true
+  } catch (err) {
+    actionError.value = getErrorMessage(err)
+  } finally {
+    isEditLoading.value = false
+  }
+}
+
+function openDelete(location: StorageLocation): void {
+  deletingLocation.value = location
+  deleteError.value = ''
+  isDeleteOpen.value = true
+}
+
+async function confirmDelete(): Promise<void> {
+  const location = deletingLocation.value
+  if (!location || isDeleting.value) return
+
+  isDeleting.value = true
+  deleteError.value = ''
+
+  try {
+    await store.deleteLocation(location.id)
+    isDeleteOpen.value = false
+    deletingLocation.value = null
+  } catch (err) {
+    deleteError.value = getErrorMessage(err)
+    store.error = null
+  } finally {
+    isDeleting.value = false
+  }
 }
 
 onMounted(loadLocations)
@@ -27,7 +84,7 @@ onMounted(loadLocations)
           редактируйте и просматривайте информацию.
         </p>
       </div>
-      <button type="button" class="add" @click="isModalOpen = true">
+      <button type="button" class="add" @click="openCreate">
         <img class="add-icon" :src="addIcon" alt="" width="79" height="79" />
         <span class="add-label">Добавить место хранения</span>
       </button>
@@ -44,13 +101,24 @@ onMounted(loadLocations)
 
     <p v-else-if="!isLoading && locations.length === 0" class="status">Мест хранения пока нет.</p>
 
+    <div v-if="actionError" class="error" role="alert">
+      <p>{{ actionError }}</p>
+    </div>
+
     <ul v-if="locations.length > 0" class="cards">
       <li v-for="location in locations" :key="location.id">
-        <StorageLocationCard :location="location" />
+        <StorageLocationCard :location="location" @edit="openEdit" @delete="openDelete" />
       </li>
     </ul>
 
-    <StorageLocationModal v-model="isModalOpen" />
+    <StorageLocationModal v-model="isModalOpen" :location="editingLocation" />
+    <DeleteStorageLocationDialog
+      v-model="isDeleteOpen"
+      :name="deletingLocation?.title ?? ''"
+      :pending="isDeleting"
+      :error="deleteError"
+      @confirm="confirmDelete"
+    />
   </section>
 </template>
 
@@ -119,7 +187,7 @@ onMounted(loadLocations)
 
 .add-icon {
   flex-shrink: 0;
-  transition: all .3s ease-in-out;
+  transition: all 0.3s ease-in-out;
 }
 
 .add-icon:hover {

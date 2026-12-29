@@ -59,7 +59,7 @@ export const updateStorageLocation = async (req: Request, res: Response) => {
     const { id } = req.params;
     const location = await storageLocationService.updateStorageLocation(id as string, {
       title: optionalText(req.body.title),
-      description: optionalText(req.body.description),
+      description: nullableText(req.body.description),
       address: optionalText(req.body.address),
       photo: req.file ? publicPhotoPath(req.file.filename) : undefined,
     });
@@ -103,4 +103,13 @@ function requiredText(value: unknown): string | undefined {
 
 function optionalText(value: unknown): string | undefined {
   return requiredText(value);
+}
+
+function nullableText(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
 }

@@ -69,17 +69,10 @@ button,
   width: fit-content;
   padding: 0.7rem 1.15rem;
   border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: none;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
-}
-
-button:hover,
-.button:hover {
-  background: var(--accent-hover);
 }
 
 button:disabled {

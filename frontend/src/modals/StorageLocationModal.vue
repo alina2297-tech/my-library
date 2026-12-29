@@ -4,14 +4,26 @@ import closeIcon from '@/assets/modal-close.svg'
 import imageIcon from '@/assets/modal-image.svg'
 import resizeIcon from '@/assets/modal-resize.svg'
 import { useStorageLocationsStore } from '@/stores/storageLocations.store'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { isDisplayablePhoto, type StorageLocation } from '@/types/storageLocation'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const ALLOWED_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024
 
 const open = defineModel<boolean>({ required: true })
 
+const props = withDefaults(
+  defineProps<{
+    location?: StorageLocation | null
+  }>(),
+  { location: null },
+)
+
 const store = useStorageLocationsStore()
+const isEditing = computed(() => props.location !== null)
+const modalTitle = computed(() =>
+  isEditing.value ? 'Редактировать место хранения' : 'Новое место хранения',
+)
 
 const dialogRef = ref<HTMLElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
@@ -21,6 +33,8 @@ const description = ref('')
 const address = ref('')
 const photo = ref<File | null>(null)
 const photoUrl = ref('')
+const currentPhotoUrl = ref('')
+const previewUrl = computed(() => photoUrl.value || currentPhotoUrl.value)
 const isDragOver = ref(false)
 const isSubmitting = ref(false)
 const submitError = ref('')
@@ -45,9 +59,27 @@ function resetForm(): void {
   address.value = ''
   submitError.value = ''
   isDragOver.value = false
+  currentPhotoUrl.value = ''
   setPhoto(null)
 
   if (fileInput.value) fileInput.value.value = ''
+}
+
+function fillForm(location: StorageLocation): void {
+  title.value = location.title
+  description.value = location.description ?? ''
+  address.value = location.address ?? ''
+  submitError.value = ''
+  isDragOver.value = false
+  currentPhotoUrl.value = isDisplayablePhoto(location.photo) ? location.photo : ''
+  setPhoto(null)
+
+  if (fileInput.value) fileInput.value.value = ''
+}
+
+function onPreviewError(): void {
+  if (photo.value) return
+  currentPhotoUrl.value = ''
 }
 
 function close(): void {
@@ -96,9 +128,9 @@ function onDialogKeydown(event: KeyboardEvent): void {
 
   if (event.key !== 'Tab' || !dialogRef.value) return
 
-  const focusable = [...dialogRef.value.querySelectorAll<HTMLElement>('button, input, textarea')].filter(
-    isFocusable,
-  )
+  const focusable = [
+    ...dialogRef.value.querySelectorAll<HTMLElement>('button, input, textarea'),
+  ].filter(isFocusable)
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
   if (!first || !last) return
@@ -115,20 +147,33 @@ function onDialogKeydown(event: KeyboardEvent): void {
 async function submit(): Promise<void> {
   const titleValue = title.value.trim()
   const addressValue = address.value.trim()
+  const descriptionValue = description.value.trim()
   if (!titleValue || !addressValue || isSubmitting.value) return
 
   isSubmitting.value = true
   submitError.value = ''
 
   try {
-    await store.createLocation(
-      {
-        title: titleValue,
-        description: description.value.trim() || undefined,
-        address: addressValue,
-      },
-      photo.value ?? undefined,
-    )
+    if (props.location) {
+      await store.updateLocation(
+        props.location.id,
+        {
+          title: titleValue,
+          description: descriptionValue || null,
+          address: addressValue,
+        },
+        photo.value ?? undefined,
+      )
+    } else {
+      await store.createLocation(
+        {
+          title: titleValue,
+          description: descriptionValue || undefined,
+          address: addressValue,
+        },
+        photo.value ?? undefined,
+      )
+    }
     open.value = false
   } catch (err) {
     submitError.value = getErrorMessage(err)
@@ -149,7 +194,10 @@ watch(open, (isOpen) => {
   }
 
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  resetForm()
+
+  if (props.location) fillForm(props.location)
+  else resetForm()
+
   void nextTick(() => {
     titleInput.value?.focus()
   })
@@ -174,7 +222,7 @@ onBeforeUnmount(() => {
       >
         <form class="form" @submit.prevent="submit">
           <div class="dialog-header">
-            <h2 id="storage-location-modal-title" class="title">Новое место хранения</h2>
+            <h2 id="storage-location-modal-title" class="title">{{ modalTitle }}</h2>
             <button type="button" class="close" aria-label="Закрыть" @click="close">
               <img class="close-icon" :src="closeIcon" alt="" width="20.0607" height="20.0607" />
             </button>
@@ -245,7 +293,13 @@ onBeforeUnmount(() => {
                 @change="onFileChange"
               />
               <button type="button" class="dropzone" @click="openFilePicker">
-                <img v-if="photoUrl" class="preview" :src="photoUrl" alt="" />
+                <img
+                  v-if="previewUrl"
+                  class="preview"
+                  :src="previewUrl"
+                  alt=""
+                  @error="onPreviewError"
+                />
                 <template v-else>
                   <img class="image-icon" :src="imageIcon" alt="" width="32" height="32" />
                   <span class="drop-title">Добавить изображение</span>

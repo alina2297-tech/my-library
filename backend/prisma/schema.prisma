@@ -18,6 +18,7 @@ model StorageLocation {
   photo       String?
 
   books Book[]
+  copies BookCopy[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -25,9 +26,13 @@ model StorageLocation {
 
 model Book {
   id     Int     @id @default(autoincrement())
+  isbn   String?    @unique
   title  String
   author String?
   photo  String?
+  publisher String?
+
+  copies    BookCopy[]
 
   storageLocationId Int?
   storageLocation   StorageLocation? @relation(fields: [storageLocationId], references: [id], onDelete: SetNull)
@@ -35,5 +40,24 @@ model Book {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([storageLocationId])
+}
+
+model BookCopy {
+  id                String  @id @default(cuid())
+
+  bookId            Int
+  book              Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  storageLocationId Int?
+  storageLocation   StorageLocation? @relation(fields: [storageLocationId], references: [id], onDelete: SetNull)
+
+  condition         String?
+  notes             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([bookId])
   @@index([storageLocationId])
 }
